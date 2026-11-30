@@ -1,6 +1,7 @@
 """Tests for the parts that don't need an API key or the network."""
 
-from scraper.fetcher import PoliteFetcher
+import pytest
+from scraper.fetcher import BlockedError, PoliteFetcher
 from scraper.html_utils import extract_links, html_to_text
 
 SAMPLE = """
@@ -43,3 +44,10 @@ def test_robots_disallow(tmp_path):
     f._robots["https://example.com"] = rp
     assert f.allowed("https://example.com/public")
     assert not f.allowed("https://example.com/private/page")
+
+def test_page_limit(tmp_path):
+    f = PoliteFetcher(cache_dir=tmp_path, max_pages_per_host=2)
+    f.allowed = lambda url: True
+    f._page_count["example.com"] = 2
+    with pytest.raises(BlockedError):
+        f.get("https://example.com/page")

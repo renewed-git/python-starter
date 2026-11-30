@@ -58,9 +58,11 @@ class PoliteFetcher:
     jitter: float = 2.0             # extra random 0..jitter seconds
     max_retries: int = 4
     timeout: float = 20.0
+    max_pages_per_host: int = 50
     cache_dir: Path | None = Path(".cache")
     pause_on_block: bool = False    # True = wait for you to look at it manually
     _last_hit: dict[str, float] = field(default_factory=dict, repr=False)
+    _page_count: dict[str, int] = field(default_factory=dict, repr=False)
     _robots: dict[str, RobotFileParser] = field(default_factory=dict, repr=False)
     _session: requests.Session = field(default_factory=requests.Session, repr=False)
 
@@ -139,6 +141,10 @@ class PoliteFetcher:
             raise BlockedError(f"robots.txt disallows: {url}")
 
         host = urlparse(url).netloc
+        count = self._page_count.get(host, 0)
+        if count >= self.max_pages_per_host:
+            raise BlockedError(f"Page limit reached for {host}")
+        self._page_count[host] = count + 1
         backoff = 5.0
         for attempt in range(self.max_retries + 1):
             self._wait_turn(host)
