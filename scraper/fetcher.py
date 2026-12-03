@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import random
 import time
 from dataclasses import dataclass, field
@@ -25,6 +26,7 @@ from urllib.robotparser import RobotFileParser
 import requests
 
 DEFAULT_UA = "PoliteLLMScraper/0.1 (+https://github.com/renewed-git/python-starter)"
+log = logging.getLogger(__name__)
 
 # Strings that show up on challenge / CAPTCHA pages. If we see one, we stop.
 BLOCK_MARKERS = (
@@ -97,6 +99,7 @@ class PoliteFetcher:
             gap = self.min_delay + random.uniform(0, self.jitter)
             sleep_for = last + gap - time.monotonic()
             if sleep_for > 0:
+                log.info(f"Waiting {sleep_for:.1f}s before hitting {host}")
                 time.sleep(sleep_for)
         self._last_hit[host] = time.monotonic()
 
@@ -135,6 +138,7 @@ class PoliteFetcher:
     def get(self, url: str) -> Page:
         cached = self._read_cache(url)
         if cached:
+            log.info(f"cache hit {url}")
             return cached
 
         if not self.allowed(url):
@@ -149,6 +153,7 @@ class PoliteFetcher:
         for attempt in range(self.max_retries + 1):
             self._wait_turn(host)
             resp = self._session.get(url, timeout=self.timeout)
+            log.info(f"{resp.status_code} {url}")
 
             if resp.status_code in (429, 503) and attempt < self.max_retries:
                 retry_after = resp.headers.get("Retry-After", "")
